@@ -1,0 +1,40 @@
+@startuml activity_formalizacion_contractual
+title Flujo 4: Formalización Contractual y Configuración Fiscal
+skinparam conditionStyle diamond
+
+|Editor / Gestor Legal|
+start
+:Registrar obra, ediciones (ISBN)\ny términos base del contrato;
+:Definir reparto entre coautores\ny escalas progresivas de regalías;
+
+|Sistema (Contratos y Fiscalidad)|
+while (¿Reparto = 100% y tramos\nsin solapamiento?) is (No)
+  :Notificar error de validación\nen porcentajes o rangos;
+  |Editor / Gestor Legal|
+  :Ajustar cuotas de participación\no rangos de ejemplares;
+  |Sistema (Contratos y Fiscalidad)|
+endwhile (Sí)
+
+|Autor / Agente Literario|
+:Entregar certificado de residencia\nfiscal y datos bancarios;
+
+|Contador / Administrador|
+:Auditar residencia fiscal, comisiones\nde agente y hitos de anticipo;
+
+|Sistema (Contratos y Fiscalidad)|
+if (¿Aplica convenio de\ndoble tributación?) then (Sí)
+  :Asignar tasa de retención preferencial\ndel tratado internacional;
+else (No)
+  :Asignar tasa de retención\nestándar del país;
+endif
+
+if (¿Contrato pacta anticipo\n(Earn-Out)?) then (Sí)
+  :Registrar hitos (firma, manuscrito,\npublicación) y saldo a amortizar;
+else (No)
+  :Configurar liquidación directa\nsin anticipo previo;
+endif
+
+:Activar contrato en estado "Vigente"\ny archivar PDF firmado;
+
+stop
+@enduml

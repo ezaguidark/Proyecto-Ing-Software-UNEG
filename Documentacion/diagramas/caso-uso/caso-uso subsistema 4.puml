@@ -1,0 +1,23 @@
+@startuml subsystem4
+left to right direction
+skinparam packageStyle rectangle
+
+actor "n8n\n(Activador Automático)" as n8n
+actor "Editor / Gestor Legal" as Editor
+
+rectangle "Subsistema 4: Control de Vencimientos y Agotamiento" {
+  usecase "Verificar vigencia\nde contratos" as UC1
+  usecase "Monitorear agotamiento\nde existencias" as UC2
+  usecase "Emitir alerta de vencimiento\no stock crítico" as UC3
+  usecase "Generar reporte de\nestado de catálogo" as UC4
+}
+
+n8n -- UC1
+n8n -- UC2
+
+Editor -- UC3
+Editor -- UC4
+
+UC3 ..> UC1 : <<extend>>
+UC3 ..> UC2 : <<extend>>
+@enduml

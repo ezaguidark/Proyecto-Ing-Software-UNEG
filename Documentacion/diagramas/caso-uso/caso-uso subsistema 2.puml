@@ -1,0 +1,29 @@
+@startuml subsystem2
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Jefe de Producción / Almacén" as Produccion
+actor "Librería" as Libreria
+
+rectangle "Subsistema 2: Producción, Inventario, Consignaciones y Devoluciones" {
+  usecase "Registrar tirada y costos\n(imprenta/papel)" as UC1
+  usecase "Registrar envío\nen consignación" as UC2
+  usecase "Procesar reporte mensual\nde ventas en caja" as UC3
+  usecase "Registrar devolución física\nde ejemplares" as UC4
+  usecase "Actualizar inventario\n(almacén y consignación)" as UC5
+}
+
+Produccion -- UC1
+Produccion -- UC2
+Produccion -- UC3
+Produccion -- UC4
+
+Libreria -- UC2
+Libreria -- UC3
+Libreria -- UC4
+
+UC1 ..> UC5 : <<include>>
+UC2 ..> UC5 : <<include>>
+UC3 ..> UC5 : <<include>>
+UC4 ..> UC5 : <<include>>
+@enduml

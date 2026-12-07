@@ -1,0 +1,51 @@
+@startuml activity_consignacion_devoluciones
+title Flujo 2: Ciclo de Consignación, Ventas y Devoluciones
+skinparam conditionStyle diamond
+
+|Jefe de Producción / Almacén|
+start
+:Preparar despacho de ejemplares\nen consignación;
+
+|Sistema (Inventario y Consignación)|
+if (¿Stock disponible en\nalmacén >= cantidad?) then (No)
+  :Rechazar despacho por\ninsuficiencia de stock;
+  stop
+else (Sí)
+  :Descontar stock de almacén y\nsumar a saldos_consignacion;
+  :Registrar movimiento\n(Envio_Consignacion);
+endif
+
+|Librería|
+:Recibir ejemplares en depósito;
+:Ejecutar ventas al público y\nconsolidar cierre mensual;
+:Remitir reporte mensual de ventas\ny devoluciones físicas (returns);
+
+|Jefe de Producción / Almacén|
+:Recibir devoluciones físicas e\ninspeccionar condición de ejemplares;
+:Cargar reporte de ventas en caja\ny acta de devoluciones;
+
+|Sistema (Inventario y Consignación)|
+while (¿Reporte consistente con\nsaldo en consignación?) is (No)
+  :Generar excepción/alerta de\ninconsistencia para corrección;
+  |Jefe de Producción / Almacén|
+  :Auditar y corregir cantidades\ndel reporte;
+  |Sistema (Inventario y Consignación)|
+endwhile (Sí)
+
+:Registrar ventas en caja y descontar\nunidades de saldos_consignacion;
+
+if (¿Existen ejemplares\nreingresables?) then (Sí)
+  :Reintegrar unidades buenas al\nstock vendible de almacén;
+else (No)
+endif
+
+if (¿Existen ejemplares\ndañados?) then (Sí)
+  :Registrar baja definitiva\n(Merma_Destruccion);
+else (No)
+endif
+
+:Constituir Reserva para Devoluciones\nsobre ventas en consignación;
+:Ajustar reserva vigente con\nlos retornos físicos procesados;
+
+stop
+@enduml

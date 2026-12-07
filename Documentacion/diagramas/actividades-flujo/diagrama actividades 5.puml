@@ -1,0 +1,38 @@
+@startuml activity_produccion_costeo
+title Flujo 5: Producción y Costeo de Tirada
+skinparam conditionStyle diamond
+
+|Jefe de Producción|
+start
+:Seleccionar edición (ISBN) y\ncrear orden de producción;
+:Registrar imprenta, número de tirada,\ncantidad y costos (papel e impresión);
+
+|Sistema (Producción e Inventario)|
+:Calcular costo unitario de fabricación\n(NUMERIC 12,4) y guardar orden;
+:Emitir orden de trabajo hacia imprenta;
+
+|Almacén / Bodega|
+:Recibir lotes fabricados de imprenta\ny auditar conteo físico;
+
+if (¿Cantidad recibida coincide\ncon la tirada ordenada?) then (No)
+  :Registrar merma de imprenta o\ndiferencia en acta de recepción;
+else (Sí)
+endif
+
+:Confirmar ingreso físico a bodega;
+
+|Sistema (Producción e Inventario)|
+:Registrar movimiento de entrada\nen movimientos_inventario;
+:Incrementar stock disponible\nde la edición;
+
+if (¿Stock disponible > umbral\nmínimo de agotamiento?) then (Sí)
+  if (¿Existía alerta activa de\nStock_Minimo_OutOfPrint?) then (Sí)
+    :Marcar alerta contractual\ncomo "Resuelta";
+  else (No)
+  endif
+else (No)
+  :Mantener monitoreo de\nstock crítico;
+endif
+
+stop
+@enduml

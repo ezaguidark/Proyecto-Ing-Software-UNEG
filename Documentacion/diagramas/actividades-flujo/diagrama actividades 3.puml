@@ -1,0 +1,39 @@
+@startuml activity_vigencia_reversion
+title Flujo 3: Control de Vigencia, Agotamiento y Reversión de Derechos
+skinparam conditionStyle diamond
+
+|n8n (Activador Automático)|
+start
+:Ejecutar auditoría periódica\nde catálogo y contratos;
+
+|Sistema (Vigencia y Catálogo)|
+:Consultar contratos activos y\nniveles de inventario por edición;
+
+if (¿Contrato próximo a vencer\no stock <= umbral mínimo?) then (No)
+  :Registrar ejecución rutinaria\nsin novedades;
+  stop
+else (Sí)
+  :Clasificar riesgo (Caducidad_Contrato\no Stock_Minimo_OutOfPrint);
+  :Crear registro en\nalertas_contractuales;
+endif
+
+|n8n (Activador Automático)|
+:Despachar notificación preventiva\nal equipo editorial;
+
+|Editor / Gestor Legal|
+:Analizar impacto comercial,\nvigencia y stock disponible;
+
+if (¿Decide renovar contrato\nu ordenar reimpresión?) then (Sí)
+  :Gestionar adenda de renovación\no emitir orden de producción;
+  |Sistema (Vigencia y Catálogo)|
+  :Actualizar vigencia/stock y marcar\nalerta como Resuelta;
+else (No)
+  :Solicitar ejecución de\nreversión de derechos;
+  |Sistema (Vigencia y Catálogo)|
+  :Validar ausencia de liquidaciones\nimpagas pendientes;
+  :Cambiar estado del contrato a\n"Revertido" y liberar derechos;
+  :Marcar alerta como Resuelta\ny notificar al titular;
+endif
+
+stop
+@enduml

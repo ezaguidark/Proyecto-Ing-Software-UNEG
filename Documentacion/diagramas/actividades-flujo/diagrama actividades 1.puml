@@ -1,0 +1,45 @@
+@startuml activity_liquidacion_regalias
+title Diagrama de Actividades: Liquidación de Regalías Semestral
+skinparam conditionStyle diamond
+|n8n (Temporizador)|
+start
+:Disparar cierre semestral\n(Evento programado);
+
+|Motor de Liquidación (Sistema)|
+:Consolidar ventas netas mundiales\ny derechos subsidiarios;
+:Calcular regalías por escalas\nprogresivas y formato;
+:Deducir nueva reserva por devoluciones\ny liberar reserva del semestre anterior;
+:Repartir monto entre titulares\nsegún porcentaje contractual;
+
+if (¿Saldo de anticipo\n(Earn-Out) > 0?) then (Sí)
+  :Amortizar saldo pendiente\ndel anticipo;
+else (No)
+endif
+
+if (¿Saldo remanente > 0?) then (Sí)
+  :Descontar comisión de\nagente literario (si aplica);
+  :Aplicar retención fiscal según\nconvenio de doble tributación;
+  :Generar borrador de liquidación\ny estado de cuenta PDF;
+
+  |Contador / Administrador|
+  :Auditar cálculos, reservas\ny retenciones fiscales;
+  while (¿Cierre validado?) is (No)
+    :Registrar observaciones\ny solicitar ajuste;
+    |Motor de Liquidación (Sistema)|
+    :Recalcular liquidación\nsemestral;
+    |Contador / Administrador|
+  endwhile (Sí)
+  :Aprobar liquidación y\nautorizar giro efectivo;
+
+  |Autor / Agente Literario|
+  :Recibir notificación y descargar\nestado de cuenta con giro;
+else (No)
+  |Motor de Liquidación (Sistema)|
+  :Registrar estado de cuenta\n"Absorbido por anticipo";
+
+  |Autor / Agente Literario|
+  :Consultar amortización y\nsaldo pendiente en portal;
+endif
+
+stop
+@enduml

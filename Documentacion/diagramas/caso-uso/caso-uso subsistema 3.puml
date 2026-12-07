@@ -1,0 +1,26 @@
+@startuml subsystem3
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Contador / Administrador" as Contador
+actor "Autor / Agente Literario" as Autor
+actor "n8n\n(Temporizador)" as n8n
+
+rectangle "Subsistema 3: Liquidación de Regalías y Anticipos" {
+  usecase "Generar liquidación\nsemestral" as UC1
+  usecase "Calcular escala progresiva\nde regalías" as UC2
+  usecase "Ajustar reserva\npor devoluciones" as UC3
+  usecase "Amortizar anticipos\n(Earn-Out)" as UC4
+  usecase "Aplicar retención\nimpositiva" as UC5
+  usecase "Consultar estado\nde cuenta" as UC6
+}
+
+Contador -- UC1
+n8n -- UC1
+Autor -- UC6
+
+UC1 ..> UC2 : <<include>>
+UC1 ..> UC3 : <<include>>
+UC1 ..> UC4 : <<include>>
+UC1 ..> UC5 : <<include>>
+@enduml

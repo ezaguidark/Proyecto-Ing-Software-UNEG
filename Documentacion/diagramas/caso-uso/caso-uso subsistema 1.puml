@@ -1,0 +1,26 @@
+@startuml subsystem1
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Editor / Gestor Legal" as Editor
+actor "Autor / Agente Literario" as Autor
+
+rectangle "Subsistema 1: Gestión de Contratos y Derechos Editoriales" {
+  usecase "Registrar contrato editorial" as UC1
+  usecase "Configurar cláusulas y\nporcentajes de regalías" as UC2
+  usecase "Registrar anticipo\n(Earn-Out)" as UC3
+  usecase "Gestionar residencia fiscal" as UC4
+  usecase "Ejecutar reversión\nde derechos" as UC5
+}
+
+Editor -- UC1
+Editor -- UC4
+
+Autor -- UC1
+Autor -- UC4
+Autor -- UC5
+
+UC1 ..> UC2 : <<include>>
+UC1 ..> UC3 : <<include>>
+UC5 ..> UC1 : <<extend>>
+@enduml
