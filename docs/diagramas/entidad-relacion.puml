@@ -1,0 +1,77 @@
+@startuml erd_conceptual_sistema_regalias
+title Modelo Entidad-Relación (Vista Conceptual) - Sistema de Liquidación de Regalías Editoriales
+
+hide circle
+hide empty members
+skinparam linetype ortho
+skinparam packageStyle rectangle
+
+package "1. Contratos y Derechos Editoriales" {
+  entity "paises_convenios_fiscales" as paises
+  entity "titulares_derechos" as titulares
+  entity "obras" as obras
+  entity "ediciones" as ediciones
+  entity "contratos" as contratos
+  entity "contrato_participantes" as participantes
+  entity "escalas_regalias" as escalas
+  entity "anticipos_earnout" as anticipos
+  entity "derechos_subsidiarios" as subsidiarios
+}
+
+package "2. Producción, Inventario y Consignación" {
+  entity "ordenes_produccion" as produccion
+  entity "librerias_cadenas" as librerias
+  entity "movimientos_inventario" as movimientos
+  entity "saldos_consignacion" as saldos
+}
+
+package "3. Liquidación Semestral y Reservas" {
+  entity "periodos_liquidacion" as periodos
+  entity "reservas_devolucion" as reservas
+  entity "liquidaciones_semestrales" as liquidaciones
+  entity "detalle_calculo_tramos" as det_tramos
+  entity "detalle_liquidacion_participantes" as det_part
+}
+
+package "4. Vigilancia y Seguridad (RBAC)" {
+  entity "alertas_contractuales" as alertas
+  entity "perfiles_usuario" as perfiles
+}
+
+' --- Relaciones Subsistema 1 ---
+paises ||--o{ titulares
+titulares |o--o{ titulares
+obras ||--o{ ediciones
+obras ||--o{ contratos
+contratos ||--o{ participantes
+titulares ||--o{ participantes
+contratos ||--o{ escalas
+contratos ||--o{ anticipos
+titulares ||--o{ anticipos
+contratos ||--o{ subsidiarios
+
+' --- Relaciones Subsistema 2 ---
+ediciones ||--o{ produccion
+ediciones ||--o{ movimientos
+librerias |o--o{ movimientos
+ediciones ||--o{ saldos
+librerias ||--o{ saldos
+
+' --- Relaciones Subsistema 3 ---
+contratos ||--o{ reservas
+periodos ||--o{ reservas
+periodos |o--o{ reservas
+contratos ||--o{ liquidaciones
+periodos ||--o{ liquidaciones
+liquidaciones ||--o{ det_tramos
+ediciones ||--o{ det_tramos
+escalas ||--o{ det_tramos
+liquidaciones ||--o{ det_part
+titulares ||--o{ det_part
+
+' --- Relaciones Subsistema 4 y Seguridad ---
+contratos ||--o{ alertas
+ediciones |o--o{ alertas
+titulares |o--o| perfiles
+
+@enduml
