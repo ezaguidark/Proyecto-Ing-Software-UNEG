@@ -2,9 +2,12 @@ import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { getSupabaseConfig } from "./env";
 
+const PROTECTED_PREFIXES = ["/dashboard", "/portal"];
+
 /**
- * Validates and refreshes the Supabase Auth session on incoming requests
- * and forwards updated cookies to both Server Components and the browser.
+ * Validates and refreshes the Supabase Auth session on incoming requests,
+ * forwarding updated cookies and redirecting unauthenticated visits to
+ * protected routes.
  */
 export async function updateSession(request: NextRequest) {
   const { url, publishableKey } = getSupabaseConfig();
@@ -32,8 +35,20 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Trigger JWT validation / token refresh so session cookies stay fresh.
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const hasSession = Boolean(data?.claims);
+  const { pathname } = request.nextUrl;
+
+  const isProtected = PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+
+  if (isProtected && !hasSession) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.searchParams.set("next", pathname);
+    return NextResponse.redirect(loginUrl);
+  }
 
   return supabaseResponse;
 }
