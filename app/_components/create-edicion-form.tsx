@@ -1,108 +1,47 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { createBrowserClient } from "@supabase/ssr";
-import { z } from "zod";
+import { useActionState, useEffect, useRef } from "react";
+import {
+  createEdicionAction,
+  type EdicionFormState,
+} from "@/app/actions/ediciones";
 
 export interface ObraOption {
   id_obra: string;
   titulo: string;
 }
 
-const edicionSchema = z.object({
-  id_obra: z.string().uuid("Selecciona una obra del catálogo."),
-  isbn: z.string().min(10, "El ISBN debe tener al menos 10 caracteres."),
-  formato: z.enum(["Tapa dura", "Bolsillo", "Ebook", "Audiolibro", "Club de lectores"]),
-  precio_venta_publico: z.coerce.number().positive("El PVP debe ser mayor a 0."),
-  stock_actual_almacen: z.coerce
-    .number()
-    .int("El stock debe ser un número entero.")
-    .min(0, "El stock no puede ser negativo."),
-  estado_catalogo: z.enum(["Activa", "En riesgo", "Out-of-print"]),
-});
+const INITIAL_STATE: EdicionFormState = { error: null, success: null };
 
 export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
-  const router = useRouter();
-  const [idObra, setIdObra] = useState<string>(obras[0]?.id_obra ?? "");
-  const [isbn, setIsbn] = useState("");
-  const [formato, setFormato] = useState<string>("Tapa dura");
-  const [pvp, setPvp] = useState<string>("24.99");
-  const [stock, setStock] = useState<string>("500");
-  const [estadoCatalogo, setEstadoCatalogo] = useState<string>("Activa");
-
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!
+  const [state, formAction, isPending] = useActionState(
+    createEdicionAction,
+    INITIAL_STATE,
   );
+  const formRef = useRef<HTMLFormElement>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-
-    const parsed = edicionSchema.safeParse({
-      id_obra: idObra || obras[0]?.id_obra,
-      isbn: isbn.trim(),
-      formato,
-      precio_venta_publico: pvp,
-      stock_actual_almacen: stock,
-      estado_catalogo: estadoCatalogo,
-    });
-
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Revisa los datos de la edición.");
-      return;
+  useEffect(() => {
+    if (state.success) {
+      formRef.current?.reset();
     }
-
-    setLoading(true);
-
-    const { error: insertError } = await supabase.from("ediciones").insert(parsed.data);
-
-    setLoading(false);
-
-    if (insertError) {
-      if (insertError.code === "23505") {
-        setError("Ese ISBN ya está asignado a otra edición en el catálogo.");
-      } else {
-        setError(insertError.message);
-      }
-      return;
-    }
-
-    setIsbn("");
-    setSuccess("Edición registrada con éxito.");
-    router.refresh();
-  };
+  }, [state.success]);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          {error}
-        </div>
-      )}
-      {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
-          {success}
-        </div>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <form ref={formRef} action={formAction} className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
+          <label
+            htmlFor="id_obra"
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
             Obra intelectual *
           </label>
           <select
+            id="id_obra"
+            name="id_obra"
             required
-            value={idObra || obras[0]?.id_obra || ""}
-            onChange={(e) => setIdObra(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            defaultValue={obras[0]?.id_obra ?? ""}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
           >
             {obras.length === 0 ? (
               <option value="">Registra primero una obra</option>
@@ -117,27 +56,34 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
-            Código ISBN único *
+          <label
+            htmlFor="isbn"
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
+            Código ISBN único (13 o 10) *
           </label>
           <input
+            id="isbn"
+            name="isbn"
             type="text"
             required
-            value={isbn}
-            onChange={(e) => setIsbn(e.target.value)}
-            placeholder="Ej. 978-980-12-3456-7"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            placeholder="Ej. 978-980-12-3456-2"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-slate-900"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
+          <label
+            htmlFor="formato"
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
             Formato comercial *
           </label>
           <select
-            value={formato}
-            onChange={(e) => setFormato(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            id="formato"
+            name="formato"
+            defaultValue="Tapa dura"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
           >
             <option value="Tapa dura">Tapa dura</option>
             <option value="Bolsillo">Bolsillo</option>
@@ -148,42 +94,54 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
+          <label
+            htmlFor="precio_venta_publico"
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
             Precio Venta Público (USD) *
           </label>
           <input
+            id="precio_venta_publico"
+            name="precio_venta_publico"
             type="number"
             step="0.01"
             min="0.01"
             required
-            value={pvp}
-            onChange={(e) => setPvp(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            defaultValue="24.99"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-slate-900"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
+          <label
+            htmlFor="stock_actual_almacen"
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
             Stock inicial en almacén *
           </label>
           <input
+            id="stock_actual_almacen"
+            name="stock_actual_almacen"
             type="number"
             min="0"
             required
-            value={stock}
-            onChange={(e) => setStock(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            defaultValue="500"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-slate-900"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
+          <label
+            htmlFor="estado_catalogo"
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
             Estado en catálogo *
           </label>
           <select
-            value={estadoCatalogo}
-            onChange={(e) => setEstadoCatalogo(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            id="estado_catalogo"
+            name="estado_catalogo"
+            defaultValue="Activa"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
           >
             <option value="Activa">Activa</option>
             <option value="En riesgo">En riesgo</option>
@@ -192,13 +150,25 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
         </div>
       </div>
 
+      {state.error && (
+        <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          {state.error}
+        </p>
+      )}
+
+      {state.success && (
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+          {state.success}
+        </p>
+      )}
+
       <div className="flex justify-end">
         <button
           type="submit"
-          disabled={loading || obras.length === 0}
+          disabled={isPending || obras.length === 0}
           className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
         >
-          {loading ? "Guardando..." : "Registrar edición"}
+          {isPending ? "Guardando..." : "Registrar edición"}
         </button>
       </div>
     </form>
