@@ -2,6 +2,10 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { createObraAction, type ObraFormState } from "@/app/actions/obras";
+import {
+  CATEGORIAS_OBRA,
+  IDIOMAS_DISPONIBLES,
+} from "@/domain/catalogos-editoriales";
 
 const INITIAL_STATE: ObraFormState = { error: null, success: null };
 
@@ -45,13 +49,18 @@ export function CreateObraForm() {
           >
             Género
           </label>
-          <input
+          <select
             id="genero"
             name="genero"
-            type="text"
-            placeholder="Ej. Novela histórica"
+            defaultValue={CATEGORIAS_OBRA[0]}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-          />
+          >
+            {CATEGORIAS_OBRA.map((categoria) => (
+              <option key={categoria} value={categoria}>
+                {categoria}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div>
@@ -61,14 +70,19 @@ export function CreateObraForm() {
           >
             Idioma original *
           </label>
-          <input
+          <select
             id="idioma_original"
             name="idioma_original"
-            type="text"
             required
             defaultValue="Español"
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
-          />
+          >
+            {IDIOMAS_DISPONIBLES.map((idioma) => (
+              <option key={idioma.codigo} value={idioma.codigo}>
+                {idioma.etiqueta}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 

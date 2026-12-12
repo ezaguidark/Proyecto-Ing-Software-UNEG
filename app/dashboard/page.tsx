@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/app/_components/app-header";
 import { CreateObraForm } from "@/app/_components/create-obra-form";
+import { CreateTitularForm, PaisOption } from "@/app/_components/create-titular-form";
+import { CreateEdicionForm } from "@/app/_components/create-edicion-form";
 import { requireAuthenticatedProfile } from "@/utils/supabase/auth";
 import { connection } from "next/server";
 
@@ -140,6 +142,17 @@ async function DashboardContent() {
   const titulares = titularesRes?.data ?? [];
   const anticipos = anticiposRes?.data ?? [];
 
+  const paisesRes = canManageSubsistema1  // Consulta de los paises, se hace la consulta aqui mismo
+    ? await supabase
+        .from("paises_convenios_fiscales")
+        .select("id_pais, codigo_iso, nombre_pais, porcentaje_retencion_estandar")
+        .order("nombre_pais")
+        .returns<PaisOption[]>()
+    : null;
+
+  const paises = paisesRes?.data ?? [];
+  const agentes = titulares.filter((t) => t.rol_principal === "Agente");
+
   const obraTituloById = new Map(obras.map((o) => [o.id_obra, o.titulo]));
   const titularNombreById = new Map(
     titulares.map((t) => [t.id_titular, t.nombre_completo]),
@@ -196,18 +209,43 @@ async function DashboardContent() {
 
         {/* Alta rápida de obra (solo ADMIN_FINANCIERO / EDITOR) */}
         {canManageSubsistema1 ? (
-          <section className="rounded-xl border border-slate-200 bg-white p-6">
-            <div className="mb-4">
-              <h2 className="text-base font-semibold text-slate-900">
-                Registrar nueva obra (Prueba de escritura RLS)
-              </h2>
-              <p className="text-xs text-slate-500">
-                Disponible para <span className="font-mono">EDITOR</span> y{" "}
-                <span className="font-mono">ADMIN_FINANCIERO</span>.
-              </p>
-            </div>
-            <CreateObraForm />
-          </section>
+          <div className="space-y-6">
+            <section className="rounded-xl border border-slate-200 bg-white p-6">
+              <div className="mb-4">
+                <h2 className="text-base font-semibold text-slate-900">
+                  1. Registrar nueva obra
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Crea la propiedad intelectual base antes de asociar formatos o contratos.
+                </p>
+              </div>
+              <CreateObraForm />
+            </section>
+
+            <section className="rounded-xl border border-slate-200 bg-white p-6">
+              <div className="mb-4">
+                <h2 className="text-base font-semibold text-slate-900">
+                  2. Registrar edición comercial (ISBN)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Asocia formatos físicos o digitales con precio de venta y stock inicial.
+                </p>
+              </div>
+              <CreateEdicionForm obras={obras} />
+            </section>
+
+            <section className="rounded-xl border border-slate-200 bg-white p-6">
+              <div className="mb-4">
+                <h2 className="text-base font-semibold text-slate-900">
+                  3. Registrar titular de derechos o agente literario
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Configura autores, coautores, ilustradores o representantes con su país fiscal.
+                </p>
+              </div>
+              <CreateTitularForm paises={paises} agentes={agentes} />
+            </section>
+          </div>
         ) : (
           <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             Has iniciado sesión con rol{" "}
