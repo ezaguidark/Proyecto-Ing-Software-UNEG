@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import {
   createEdicionAction,
   type EdicionFormState,
@@ -13,16 +13,35 @@ export interface ObraOption {
 
 const INITIAL_STATE: EdicionFormState = { error: null, success: null };
 
+function generarIsbn13Valido(): string {
+  const prefijo = "978";
+  const grupo = "980";
+  const editorial = Math.floor(1000 + Math.random() * 9000).toString();
+  const titulo = Math.floor(10 + Math.random() * 90).toString();
+  const base12 = `${prefijo}${grupo}${editorial}${titulo}`;
+
+  let suma = 0;
+  for (let i = 0; i < 12; i++) {
+    const digito = Number(base12[i]);
+    suma += i % 2 === 0 ? digito : digito * 3;
+  }
+
+  const digitoControl = (10 - (suma % 10)) % 10;
+  return `${prefijo}-${grupo}-${editorial}-${titulo}-${digitoControl}`;
+}
+
 export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
   const [state, formAction, isPending] = useActionState(
     createEdicionAction,
     INITIAL_STATE,
   );
+  const [isbn, setIsbn] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (state.success) {
       formRef.current?.reset();
+      setIsbn("");
     }
   }, [state.success]);
 
@@ -62,14 +81,26 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
           >
             Código ISBN único (13 o 10) *
           </label>
-          <input
-            id="isbn"
-            name="isbn"
-            type="text"
-            required
-            placeholder="Ej. 978-980-12-3456-2"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-slate-900"
-          />
+          <div className="flex rounded-lg border border-slate-300 bg-white focus-within:border-slate-900">
+            <input
+              id="isbn"
+              name="isbn"
+              type="text"
+              required
+              value={isbn}
+              onChange={(e) => setIsbn(e.target.value)}
+              placeholder="Ej. 978-980-1234-56-7"
+              className="w-full rounded-l-lg px-3 py-2 font-mono text-sm text-slate-900 outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setIsbn(generarIsbn13Valido())}
+              title="Generar ISBN-13 válido de prueba"
+              className="shrink-0 rounded-r-lg border-l border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 cursor-pointer"
+            >
+              Generar
+            </button>
+          </div>
         </div>
 
         <div>
