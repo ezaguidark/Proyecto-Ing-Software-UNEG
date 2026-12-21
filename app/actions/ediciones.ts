@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireAuthenticatedProfile } from "@/utils/supabase/auth";
+import { requireSubsistema1WriteAccess } from "@/utils/supabase/auth";
 
 export type EdicionFormState = {
   error: string | null;
@@ -63,8 +63,15 @@ function validarIsbn(rawIsbn: string): { valido: boolean; motivo?: string } {
   };
 }
 
-const edicionSchema = z
-  .object({
+const edicionEditableSchema = z.object({
+  precio_venta_publico: z.coerce
+    .number()
+    .positive("El precio de venta al público (PVP) debe ser mayor a $0.00."),
+  estado_catalogo: z.enum(["Activa", "En riesgo", "Out-of-print"]),
+});
+
+const edicionSchema = edicionEditableSchema
+  .extend({
     id_obra: z.string().uuid("Selecciona una obra válida del catálogo."),
     isbn: z
       .string()
@@ -78,14 +85,10 @@ const edicionSchema = z
       "Audiolibro",
       "Club de lectores",
     ]),
-    precio_venta_publico: z.coerce
-      .number()
-      .positive("El precio de venta al público (PVP) debe ser mayor a $0.00."),
     stock_actual_almacen: z.coerce
       .number()
       .int("El stock debe ser un número entero.")
       .min(0, "El stock en almacén no puede ser negativo."),
-    estado_catalogo: z.enum(["Activa", "En riesgo", "Out-of-print"]),
   })
   .superRefine((data, ctx) => {
     const check = validarIsbn(data.isbn);
@@ -98,17 +101,16 @@ const edicionSchema = z
     }
   });
 
+const updateEdicionSchema = edicionEditableSchema.extend({
+  id_edicion: z.string().uuid("Identificador de edición inválido."),
+});
+
 export async function createEdicionAction(
   _prevState: EdicionFormState,
   formData: FormData,
 ): Promise<EdicionFormState> {
-  const { supabase, profile } = await requireAuthenticatedProfile();
-
-  if (
-    !profile ||
-    !profile.activo ||
-    (profile.rol !== "ADMIN_FINANCIERO" && profile.rol !== "EDITOR")
-  ) {
+  const access = await requireSubsistema1WriteAccess();
+  if (!access.ok) {
     return {
       error: "No tienes permisos para registrar ediciones en el catálogo.",
       success: null,
@@ -131,7 +133,7 @@ export async function createEdicionAction(
     };
   }
 
-  const { error: insertError } = await supabase
+  const { error: insertError } = await access.session.supabase
     .from("ediciones")
     .insert(parsed.data);
 
@@ -149,5 +151,54 @@ export async function createEdicionAction(
   return {
     error: null,
     success: `Edición (${parsed.data.formato} · ${parsed.data.isbn}) registrada con éxito.`,
+  };
+}
+
+/**
+ * Actualiza únicamente los campos comerciales editables de una edición
+ * (precio_venta_publico y estado_catalogo). El ISBN, la obra, el formato y
+ * el stock (controlado por movimientos_inventario) permanecen inmutables.
+ */
+export async function updateEdicionAction(
+  _prevState: EdicionFormState,
+  formData: FormData,
+): Promise<EdicionFormState> {
+  const access = await requireSubsistema1WriteAccess();
+  if (!access.ok) {
+    return {
+      error: "No tienes permisos para editar ediciones en el catálogo.",
+      success: null,
+    };
+  }
+
+  const parsed = updateEdicionSchema.safeParse({
+    id_edicion: formData.get("id_edicion"),
+    precio_venta_publico: formData.get("precio_venta_publico"),
+    estado_catalogo: formData.get("estado_catalogo"),
+  });
+
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? "Revisa los datos de la edición.",
+      success: null,
+    };
+  }
+
+  const { error: updateError } = await access.session.supabase
+    .from("ediciones")
+    .update({
+      precio_venta_publico: parsed.data.precio_venta_publico,
+      estado_catalogo: parsed.data.estado_catalogo,
+    })
+    .eq("id_edicion", parsed.data.id_edicion);
+
+  if (updateError) {
+    return { error: updateError.message, success: null };
+  }
+
+  revalidatePath("/dashboard");
+  return {
+    error: null,
+    success: "Edición actualizada (PVP y estado en catálogo).",
   };
 }

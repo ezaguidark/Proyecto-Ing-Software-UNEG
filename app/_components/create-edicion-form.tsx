@@ -1,14 +1,25 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import {
   createEdicionAction,
   type EdicionFormState,
+  updateEdicionAction,
 } from "@/app/actions/ediciones";
 
 export interface ObraOption {
   id_obra: string;
   titulo: string;
+}
+
+export interface EdicionEditable {
+  id_edicion: string;
+  id_obra: string;
+  isbn: string;
+  formato: string;
+  precio_venta_publico: number;
+  stock_actual_almacen: number;
+  estado_catalogo: string;
 }
 
 const INITIAL_STATE: EdicionFormState = { error: null, success: null };
@@ -30,37 +41,81 @@ function generarIsbn13Valido(): string {
   return `${prefijo}-${grupo}-${editorial}-${titulo}-${digitoControl}`;
 }
 
-export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
+export function CreateEdicionForm({
+  obras,
+  initialData = null,
+  onCancelEdit,
+  onUpdated,
+}: {
+  obras: ObraOption[];
+  initialData?: EdicionEditable | null;
+  onCancelEdit?: () => void;
+  onUpdated?: (message: string) => void;
+}) {
+  const isEditing = Boolean(initialData);
+  const [isbn, setIsbn] = useState(initialData?.isbn ?? "");
+  const formRef = useRef<HTMLFormElement>(null);
   const [state, formAction, isPending] = useActionState(
-    createEdicionAction,
+    async (prevState: EdicionFormState, formData: FormData) => {
+      const action = isEditing ? updateEdicionAction : createEdicionAction;
+      const result = await action(prevState, formData);
+      if (result.success) {
+        if (isEditing) {
+          onUpdated?.(result.success);
+        } else {
+          formRef.current?.reset();
+          setIsbn("");
+        }
+      }
+      return result;
+    },
     INITIAL_STATE,
   );
-  const [isbn, setIsbn] = useState("");
-  const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state.success) {
-      formRef.current?.reset();
-      setIsbn("");
-    }
-  }, [state.success]);
 
   return (
     <form ref={formRef} action={formAction} className="space-y-4">
+      {initialData && (
+        <input
+          type="hidden"
+          name="id_edicion"
+          value={initialData.id_edicion}
+        />
+      )}
+
+      {isEditing && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <span>
+            Editando edición{" "}
+            <strong className="font-mono">{initialData?.isbn}</strong> — Obra,
+            ISBN, formato y stock (controlado por movimientos) son inmutables.
+          </span>
+          {onCancelEdit && (
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              className="rounded border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 cursor-pointer"
+            >
+              Cancelar edición
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <label
             htmlFor="id_obra"
             className="mb-1 block text-xs font-medium text-slate-700"
           >
-            Obra intelectual *
+            Obra intelectual {isEditing ? "(inmutable)" : "*"}
           </label>
           <select
             id="id_obra"
             name="id_obra"
             required
-            defaultValue={obras[0]?.id_obra ?? ""}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+            disabled={isEditing}
+            defaultValue={initialData?.id_obra ?? obras[0]?.id_obra ?? ""}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
           >
             {obras.length === 0 ? (
               <option value="">Registra primero una obra</option>
@@ -79,7 +134,7 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
             htmlFor="isbn"
             className="mb-1 block text-xs font-medium text-slate-700"
           >
-            Código ISBN único (13 o 10) *
+            Código ISBN {isEditing ? "(inmutable)" : "único (13 o 10) *"}
           </label>
           <div className="flex rounded-lg border border-slate-300 bg-white focus-within:border-slate-900">
             <input
@@ -87,19 +142,22 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
               name="isbn"
               type="text"
               required
+              disabled={isEditing}
               value={isbn}
               onChange={(e) => setIsbn(e.target.value)}
               placeholder="Ej. 978-980-1234-56-7"
-              className="w-full rounded-l-lg px-3 py-2 font-mono text-sm text-slate-900 outline-none"
+              className="w-full rounded-lg px-3 py-2 font-mono text-sm text-slate-900 outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
-            <button
-              type="button"
-              onClick={() => setIsbn(generarIsbn13Valido())}
-              title="Generar ISBN-13 válido de prueba"
-              className="shrink-0 rounded-r-lg border-l border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 cursor-pointer"
-            >
-              Generar
-            </button>
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={() => setIsbn(generarIsbn13Valido())}
+                title="Generar ISBN-13 válido de prueba"
+                className="shrink-0 rounded-r-lg border-l border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 cursor-pointer"
+              >
+                Generar
+              </button>
+            )}
           </div>
         </div>
 
@@ -108,13 +166,14 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
             htmlFor="formato"
             className="mb-1 block text-xs font-medium text-slate-700"
           >
-            Formato comercial *
+            Formato comercial {isEditing ? "(inmutable)" : "*"}
           </label>
           <select
             id="formato"
             name="formato"
-            defaultValue="Tapa dura"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+            disabled={isEditing}
+            defaultValue={initialData?.formato ?? "Tapa dura"}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
           >
             <option value="Tapa dura">Tapa dura</option>
             <option value="Bolsillo">Bolsillo</option>
@@ -138,7 +197,11 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
             step="0.01"
             min="0.01"
             required
-            defaultValue="24.99"
+            defaultValue={
+              initialData
+                ? Number(initialData.precio_venta_publico).toString()
+                : "24.99"
+            }
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-slate-900"
           />
         </div>
@@ -148,7 +211,9 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
             htmlFor="stock_actual_almacen"
             className="mb-1 block text-xs font-medium text-slate-700"
           >
-            Stock inicial en almacén *
+            {isEditing
+              ? "Stock en almacén (vía inventario)"
+              : "Stock inicial en almacén *"}
           </label>
           <input
             id="stock_actual_almacen"
@@ -156,8 +221,13 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
             type="number"
             min="0"
             required
-            defaultValue="500"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-slate-900"
+            disabled={isEditing}
+            defaultValue={
+              initialData
+                ? initialData.stock_actual_almacen.toString()
+                : "500"
+            }
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-slate-900 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
           />
         </div>
 
@@ -171,7 +241,7 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
           <select
             id="estado_catalogo"
             name="estado_catalogo"
-            defaultValue="Activa"
+            defaultValue={initialData?.estado_catalogo ?? "Activa"}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
           >
             <option value="Activa">Activa</option>
@@ -187,19 +257,33 @@ export function CreateEdicionForm({ obras }: { obras: ObraOption[] }) {
         </p>
       )}
 
-      {state.success && (
+      {state.success && !isEditing && (
         <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
           {state.success}
         </p>
       )}
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {isEditing && onCancelEdit && (
+          <button
+            type="button"
+            onClick={onCancelEdit}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 cursor-pointer"
+          >
+            Cancelar
+          </button>
+        )}
+
         <button
           type="submit"
-          disabled={isPending || obras.length === 0}
+          disabled={isPending || (!isEditing && obras.length === 0)}
           className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
         >
-          {isPending ? "Guardando..." : "Registrar edición"}
+          {isPending
+            ? "Guardando..."
+            : isEditing
+              ? "Guardar cambios"
+              : "Registrar edición"}
         </button>
       </div>
     </form>

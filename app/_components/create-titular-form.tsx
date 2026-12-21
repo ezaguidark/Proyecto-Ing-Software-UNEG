@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import {
   createTitularAction,
   type TitularFormState,
+  updateTitularAction,
 } from "@/app/actions/titulares";
 
 export interface PaisOption {
@@ -18,6 +19,18 @@ export interface AgenteOption {
   nombre_completo: string;
 }
 
+export interface TitularEditable {
+  id_titular: string;
+  id_pais_residencia: number;
+  id_agente: string | null;
+  nombre_completo: string;
+  rol_principal: string;
+  identificacion_fiscal: string;
+  email: string;
+  porcentaje_comision_agente: number;
+  datos_bancarios: Record<string, string> | null;
+}
+
 type ModalidadBancaria =
   | "NINGUNA"
   | "NACIONAL"
@@ -28,6 +41,13 @@ type ModalidadBancaria =
 type CampoExtra = { clave: string; valor: string };
 
 const INITIAL_STATE: TitularFormState = { error: null, success: null };
+
+const MODALIDADES_VALIDAS: ModalidadBancaria[] = [
+  "NACIONAL",
+  "SEPA_IBAN",
+  "USA_ACH",
+  "MEXICO_CLABE",
+];
 
 function sugerirDocumentoPorPais(codigoIso?: string): string {
   switch (codigoIso?.toUpperCase()) {
@@ -48,57 +68,143 @@ function sugerirDocumentoPorPais(codigoIso?: string): string {
   }
 }
 
+function parseDatosBancariosIniciales(raw: Record<string, string> | null): {
+  modalidad: ModalidadBancaria;
+  banco: string;
+  cuentaPrincipal: string;
+  codigoSecundario: string;
+  camposExtra: CampoExtra[];
+} {
+  if (!raw || typeof raw !== "object") {
+    return {
+      modalidad: "NINGUNA",
+      banco: "",
+      cuentaPrincipal: "",
+      codigoSecundario: "",
+      camposExtra: [],
+    };
+  }
+
+  const modRaw = raw.modalidad_transferencia as ModalidadBancaria | undefined;
+  const modalidad: ModalidadBancaria =
+    modRaw && MODALIDADES_VALIDAS.includes(modRaw) ? modRaw : "NINGUNA";
+
+  const banco = raw.banco ?? "";
+  const cuentaPrincipal =
+    raw.iban ?? raw.clabe ?? raw.numero_cuenta ?? "";
+  const codigoSecundario = raw.swift_bic ?? raw.routing_aba ?? "";
+
+  const reservedKeys = new Set([
+    "modalidad_transferencia",
+    "banco",
+    "iban",
+    "clabe",
+    "numero_cuenta",
+    "swift_bic",
+    "routing_aba",
+  ]);
+
+  const camposExtra: CampoExtra[] = Object.entries(raw)
+    .filter(([k, v]) => !reservedKeys.has(k) && typeof v === "string")
+    .map(([clave, valor]) => ({ clave, valor }));
+
+  return {
+    modalidad,
+    banco,
+    cuentaPrincipal,
+    codigoSecundario,
+    camposExtra,
+  };
+}
+
 export function CreateTitularForm({
   paises,
   agentes,
+  initialData = null,
+  onCancelEdit,
+  onUpdated,
 }: {
   paises: PaisOption[];
   agentes: AgenteOption[];
+  initialData?: TitularEditable | null;
+  onCancelEdit?: () => void;
+  onUpdated?: (message: string) => void;
 }) {
-  const [state, formAction, isPending] = useActionState(
-    createTitularAction,
-    INITIAL_STATE,
-  );
+  const isEditing = Boolean(initialData);
 
   const paisInicial = paises[0];
+  const bancariosIniciales = parseDatosBancariosIniciales(
+    initialData?.datos_bancarios ?? null,
+  );
 
   // Campos relacionales
-  const [nombreCompleto, setNombreCompleto] = useState("");
-  const [rolPrincipal, setRolPrincipal] = useState("Autor");
-  const [idPais, setIdPais] = useState(paisInicial?.id_pais?.toString() ?? "");
+  const [nombreCompleto, setNombreCompleto] = useState(
+    initialData?.nombre_completo ?? "",
+  );
+  const [rolPrincipal, setRolPrincipal] = useState(
+    initialData?.rol_principal ?? "Autor",
+  );
+  const [idPais, setIdPais] = useState(
+    initialData?.id_pais_residencia?.toString() ??
+      paisInicial?.id_pais?.toString() ??
+      "",
+  );
   const [tipoDocumento, setTipoDocumento] = useState(
     sugerirDocumentoPorPais(paisInicial?.codigo_iso),
   );
   const [numeroDocumento, setNumeroDocumento] = useState("");
-  const [email, setEmail] = useState("");
-  const [idAgente, setIdAgente] = useState("");
-  const [comisionAgente, setComisionAgente] = useState("15");
+  const [email, setEmail] = useState(initialData?.email ?? "");
+  const [idAgente, setIdAgente] = useState(initialData?.id_agente ?? "");
+  const [comisionAgente, setComisionAgente] = useState(
+    initialData?.id_agente
+      ? Number(initialData.porcentaje_comision_agente).toString()
+      : "15",
+  );
 
   // Constructor dinámico para datos_bancarios (JSONB)
-  const [modalidad, setModalidad] = useState<ModalidadBancaria>("NINGUNA");
-  const [banco, setBanco] = useState("");
-  const [cuentaPrincipal, setCuentaPrincipal] = useState("");
-  const [codigoSecundario, setCodigoSecundario] = useState("");
-  const [camposExtra, setCamposExtra] = useState<CampoExtra[]>([]);
+  const [modalidad, setModalidad] = useState<ModalidadBancaria>(
+    bancariosIniciales.modalidad,
+  );
+  const [banco, setBanco] = useState(bancariosIniciales.banco);
+  const [cuentaPrincipal, setCuentaPrincipal] = useState(
+    bancariosIniciales.cuentaPrincipal,
+  );
+  const [codigoSecundario, setCodigoSecundario] = useState(
+    bancariosIniciales.codigoSecundario,
+  );
+  const [camposExtra, setCamposExtra] = useState<CampoExtra[]>(
+    bancariosIniciales.camposExtra,
+  );
 
-  useEffect(() => {
-    if (state.success) {
-      setNombreCompleto("");
-      setRolPrincipal("Autor");
-      setNumeroDocumento("");
-      setEmail("");
-      setIdAgente("");
-      setComisionAgente("15");
-      setModalidad("NINGUNA");
-      setBanco("");
-      setCuentaPrincipal("");
-      setCodigoSecundario("");
-      setCamposExtra([]);
-    }
-  }, [state.success]);
+  const [state, formAction, isPending] = useActionState(
+    async (prevState: TitularFormState, formData: FormData) => {
+      const action = isEditing ? updateTitularAction : createTitularAction;
+      const result = await action(prevState, formData);
+      if (result.success) {
+        if (isEditing) {
+          onUpdated?.(result.success);
+        } else {
+          setNombreCompleto("");
+          setRolPrincipal("Autor");
+          setNumeroDocumento("");
+          setEmail("");
+          setIdAgente("");
+          setComisionAgente("15");
+          setModalidad("NINGUNA");
+          setBanco("");
+          setCuentaPrincipal("");
+          setCodigoSecundario("");
+          setCamposExtra([]);
+        }
+      }
+      return result;
+    },
+    INITIAL_STATE,
+  );
 
   const handlePaisChange = (nuevoIdPais: string) => {
     setIdPais(nuevoIdPais);
+    if (isEditing) return;
     const paisEncontrado = paises.find(
       (p) => p.id_pais.toString() === nuevoIdPais,
     );
@@ -171,14 +277,46 @@ export function CreateTitularForm({
 
   const jsonPreview = construirJsonBancario();
   const esAgente = rolPrincipal === "Agente";
+  const agentesDisponibles = agentes.filter(
+    (ag) => ag.id_titular !== initialData?.id_titular,
+  );
 
   return (
     <form action={formAction} className="space-y-4">
+      {initialData && (
+        <input
+          type="hidden"
+          name="id_titular"
+          value={initialData.id_titular}
+        />
+      )}
+
       <input
         type="hidden"
         name="datos_bancarios_json"
         value={jsonPreview ? JSON.stringify(jsonPreview) : "null"}
       />
+
+      {isEditing && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <span>
+            Editando titular{" "}
+            <strong className="font-semibold">
+              {initialData?.nombre_completo}
+            </strong>{" "}
+            — El rol principal y la identificación fiscal son inmutables.
+          </span>
+          {onCancelEdit && (
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              className="rounded border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 cursor-pointer"
+            >
+              Cancelar edición
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Datos principales y fiscales */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -199,13 +337,14 @@ export function CreateTitularForm({
 
         <div>
           <label className="mb-1 block text-xs font-medium text-slate-700">
-            Rol principal *
+            Rol principal {isEditing ? "(inmutable)" : "*"}
           </label>
           <select
             name="rol_principal"
+            disabled={isEditing}
             value={rolPrincipal}
             onChange={(e) => setRolPrincipal(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
           >
             <option value="Autor">Autor</option>
             <option value="Coautor">Coautor</option>
@@ -239,51 +378,60 @@ export function CreateTitularForm({
           </select>
         </div>
 
-        {/* Selector compuesto: Tipo de documento + Número */}
+        {/* Selector compuesto en creación; texto bloqueado en edición */}
         <div>
           <label className="mb-1 block text-xs font-medium text-slate-700">
-            Identificación fiscal *
+            Identificación fiscal {isEditing ? "(inmutable)" : "*"}
           </label>
-          <div className="flex rounded-lg border border-slate-300 bg-white focus-within:border-slate-900">
-            <select
-              name="tipo_documento"
-              value={tipoDocumento}
-              onChange={(e) => setTipoDocumento(e.target.value)}
-              aria-label="Tipo de documento"
-              className="rounded-l-lg border-r border-slate-300 bg-slate-50 px-2.5 py-2 font-mono text-xs font-semibold text-slate-800 outline-none"
-            >
-              <optgroup label="Venezuela">
-                <option value="V">V-</option>
-                <option value="E">E-</option>
-                <option value="J">J-</option>
-                <option value="G">G-</option>
-              </optgroup>
-              <optgroup label="España / UE">
-                <option value="NIF">NIF</option>
-                <option value="NIE">NIE</option>
-                <option value="CIF">CIF</option>
-              </optgroup>
-              <optgroup label="América">
-                <option value="TIN">TIN</option>
-                <option value="SSN">SSN</option>
-                <option value="RFC">RFC</option>
-                <option value="NIT">NIT</option>
-                <option value="CUIT">CUIT</option>
-              </optgroup>
-              <optgroup label="Internacional">
-                <option value="PASAPORTE">PAS</option>
-              </optgroup>
-            </select>
+          {isEditing ? (
             <input
-              name="numero_documento"
               type="text"
-              required
-              value={numeroDocumento}
-              onChange={(e) => setNumeroDocumento(e.target.value)}
-              placeholder="24963880"
-              className="w-full rounded-r-lg px-3 py-2 font-mono text-sm text-slate-900 outline-none"
+              disabled
+              value={initialData?.identificacion_fiscal ?? ""}
+              className="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 font-mono text-sm text-slate-500 cursor-not-allowed"
             />
-          </div>
+          ) : (
+            <div className="flex rounded-lg border border-slate-300 bg-white focus-within:border-slate-900">
+              <select
+                name="tipo_documento"
+                value={tipoDocumento}
+                onChange={(e) => setTipoDocumento(e.target.value)}
+                aria-label="Tipo de documento"
+                className="rounded-l-lg border-r border-slate-300 bg-slate-50 px-2.5 py-2 font-mono text-xs font-semibold text-slate-800 outline-none"
+              >
+                <optgroup label="Venezuela">
+                  <option value="V">V-</option>
+                  <option value="E">E-</option>
+                  <option value="J">J-</option>
+                  <option value="G">G-</option>
+                </optgroup>
+                <optgroup label="España / UE">
+                  <option value="NIF">NIF</option>
+                  <option value="NIE">NIE</option>
+                  <option value="CIF">CIF</option>
+                </optgroup>
+                <optgroup label="América">
+                  <option value="TIN">TIN</option>
+                  <option value="SSN">SSN</option>
+                  <option value="RFC">RFC</option>
+                  <option value="NIT">NIT</option>
+                  <option value="CUIT">CUIT</option>
+                </optgroup>
+                <optgroup label="Internacional">
+                  <option value="PASAPORTE">PAS</option>
+                </optgroup>
+              </select>
+              <input
+                name="numero_documento"
+                type="text"
+                required
+                value={numeroDocumento}
+                onChange={(e) => setNumeroDocumento(e.target.value)}
+                placeholder="24963880"
+                className="w-full rounded-r-lg px-3 py-2 font-mono text-sm text-slate-900 outline-none"
+              />
+            </div>
+          )}
         </div>
 
         <div>
@@ -313,7 +461,7 @@ export function CreateTitularForm({
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
             >
               <option value="">Sin agente (directo)</option>
-              {agentes.map((ag) => (
+              {agentesDisponibles.map((ag) => (
                 <option key={ag.id_titular} value={ag.id_titular}>
                   {ag.nombre_completo}
                 </option>
@@ -483,19 +631,35 @@ export function CreateTitularForm({
         </p>
       )}
 
-      {state.success && (
+      {state.success && !isEditing && (
         <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
           {state.success}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={isPending || paises.length === 0}
-        className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
-      >
-        {isPending ? "Guardando..." : "Registrar titular"}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="submit"
+          disabled={isPending || paises.length === 0}
+          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+        >
+          {isPending
+            ? "Guardando..."
+            : isEditing
+              ? "Guardar cambios"
+              : "Registrar titular"}
+        </button>
+
+        {isEditing && onCancelEdit && (
+          <button
+            type="button"
+            onClick={onCancelEdit}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 cursor-pointer"
+          >
+            Cancelar
+          </button>
+        )}
+      </div>
     </form>
   );
 }

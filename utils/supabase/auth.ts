@@ -58,3 +58,21 @@ export async function requireAuthenticatedProfile() {
   }
   return session;
 }
+
+/**
+ * Verifies the user can write in Subsistema 1 (ADMIN_FINANCIERO or EDITOR).
+ */
+export async function requireSubsistema1WriteAccess() {
+  const session = await requireAuthenticatedProfile();
+  const { profile } = session;
+
+  if (
+    !profile ||
+    !profile.activo ||
+    (profile.rol !== "ADMIN_FINANCIERO" && profile.rol !== "EDITOR")
+  ) {
+    return { ok: false as const, session };
+  }
+
+  return { ok: true as const, session };
+}
