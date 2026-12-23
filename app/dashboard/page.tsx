@@ -5,8 +5,11 @@ import { AppHeader } from "@/app/_components/app-header";
 import { type PaisOption } from "@/app/_components/create-titular-form";
 import {
   type AnticipoRow,
+  type ContratoParticipanteRow,
   type ContratoRow,
+  type DerechoSubsidiarioRow,
   type EdicionRow,
+  type EscalaRegaliaRow,
   type ObraRow,
   Subsistema1Workspace,
   type TitularRow,
@@ -70,7 +73,14 @@ async function DashboardContent() {
       .returns<ContratoRow[]>(),
   ]);
 
-  const [titularesRes, anticiposRes, paisesRes] = canManageSubsistema1
+  const [
+    titularesRes,
+    anticiposRes,
+    paisesRes,
+    participantesRes,
+    escalasRes,
+    derechosSubsidiariosRes,
+  ] = canManageSubsistema1
     ? await Promise.all([
         supabase
           .from("titulares_derechos")
@@ -92,8 +102,27 @@ async function DashboardContent() {
           )
           .order("nombre_pais")
           .returns<PaisOption[]>(),
+        supabase
+          .from("contrato_participantes")
+          .select(
+            "id_participacion, id_contrato, id_titular, rol_en_obra, porcentaje_reparto",
+          )
+          .returns<ContratoParticipanteRow[]>(),
+        supabase
+          .from("escalas_regalias")
+          .select(
+            "id_escala, id_contrato, formato_aplicable, canal_venta, rango_ejemplares, porcentaje_regalia",
+          )
+          .returns<EscalaRegaliaRow[]>(),
+        supabase
+          .from("derechos_subsidiarios")
+          .select(
+            "id_sub_licencia, id_contrato, tipo_derecho, tercero_licenciatario, territorio, idioma_destino, ingreso_bruto, porcentaje_reparto_autor, fecha_cobro",
+          )
+          .order("fecha_cobro", { ascending: false })
+          .returns<DerechoSubsidiarioRow[]>(),
       ])
-    : [null, null, null];
+    : [null, null, null, null, null, null];
 
   const obras = obrasRes.data ?? [];
   const ediciones = edicionesRes.data ?? [];
@@ -101,6 +130,9 @@ async function DashboardContent() {
   const titulares = titularesRes?.data ?? [];
   const anticipos = anticiposRes?.data ?? [];
   const paises = paisesRes?.data ?? [];
+  const contratoParticipantes = participantesRes?.data ?? [];
+  const escalasRegalias = escalasRes?.data ?? [];
+  const derechosSubsidiarios = derechosSubsidiariosRes?.data ?? [];
   const agentes = titulares
     .filter((t) => t.rol_principal === "Agente")
     .map((t) => ({ id_titular: t.id_titular, nombre_completo: t.nombre_completo }));
@@ -156,16 +188,21 @@ async function DashboardContent() {
           obras={obras}
           ediciones={ediciones}
           contratos={contratos}
+          contratoParticipantes={contratoParticipantes}
+          escalasRegalias={escalasRegalias}
           titulares={titulares}
           anticipos={anticipos}
           paises={paises}
           agentes={agentes}
+          derechosSubsidiarios={derechosSubsidiarios}
           errors={{
             obras: obrasRes.error?.message ?? null,
             ediciones: edicionesRes.error?.message ?? null,
             contratos: contratosRes.error?.message ?? null,
             titulares: titularesRes?.error?.message ?? null,
             anticipos: anticiposRes?.error?.message ?? null,
+            derechosSubsidiarios:
+              derechosSubsidiariosRes?.error?.message ?? null,
           }}
         />
       </main>
