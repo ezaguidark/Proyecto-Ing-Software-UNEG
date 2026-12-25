@@ -270,6 +270,7 @@ export async function createTitularAction(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/contratos");
   return {
     error: null,
     success: `Titular registrado correctamente (${identificacionNormalizada}).`,
@@ -360,6 +361,7 @@ export async function updateTitularAction(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/contratos");
   return {
     error: null,
     success: `Titular "${parsed.data.nombre_completo}" actualizado correctamente.`,

@@ -1,211 +1,149 @@
+import Link from "next/link";
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { AppHeader } from "@/app/_components/app-header";
-import { type PaisOption } from "@/app/_components/create-titular-form";
-import {
-  type AnticipoRow,
-  type ContratoParticipanteRow,
-  type ContratoRow,
-  type DerechoSubsidiarioRow,
-  type EdicionRow,
-  type EscalaRegaliaRow,
-  type ObraRow,
-  Subsistema1Workspace,
-  type TitularRow,
-} from "@/app/_components/subsistema1-workspace";
 import { requireAuthenticatedProfile } from "@/utils/supabase/auth";
 
-async function DashboardContent() {
+const SUBSYSTEM_CARDS = [
+  {
+    href: "/dashboard/contratos",
+    code: "Subsistema 1",
+    title: "Contratos y Derechos Editoriales",
+    description:
+      "Gestión de obras, ediciones (ISBN), titulares, contratos, escalas progresivas, anticipos y derechos subsidiarios.",
+    active: true,
+  },
+  {
+    href: "/dashboard/consignacion",
+    code: "Subsistema 2",
+    title: "Producción y Consignación",
+    description:
+      "Órdenes de tirada, librerías, envíos en consignación, reportes de venta en caja y devoluciones físicas.",
+    active: false,
+  },
+  {
+    href: "/dashboard/liquidaciones",
+    code: "Subsistema 3",
+    title: "Liquidaciones Semestrales",
+    description:
+      "Motor de cálculo semestral, reservas rodantes por devoluciones, earn-out y retenciones fiscales.",
+    active: false,
+  },
+  {
+    href: "/dashboard/alertas",
+    code: "Subsistema 4",
+    title: "Vigencia y Alertas",
+    description:
+      "Control de caducidad de contratos, riesgo out-of-print y alertas automáticas con n8n.",
+    active: false,
+  },
+] as const;
+
+async function DashboardOverview() {
   await connection();
-  const { supabase, user, profile } = await requireAuthenticatedProfile();
-
-  if (!profile || !profile.activo) {
-    return (
-      <div className="min-h-screen flex flex-col">
-        <AppHeader
-          areaLabel="Panel Operativo Editorial"
-          nombreMostrar={user.email ?? "Usuario"}
-          email={user.email ?? ""}
-          rol={null}
-        />
-        <main className="mx-auto w-full max-w-3xl p-6">
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-            <h2 className="font-semibold">Perfil no disponible o inactivo</h2>
-            <p className="mt-1">
-              Tu sesión está autenticada, pero no existe un perfil activo en{" "}
-              <code className="font-mono">perfiles_usuario</code>.
-            </p>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  if (profile.rol === "TITULAR_DERECHOS") {
-    redirect("/portal");
-  }
+  const { supabase, profile } = await requireAuthenticatedProfile();
 
   const canManageSubsistema1 =
-    profile.rol === "ADMIN_FINANCIERO" || profile.rol === "EDITOR";
+    profile?.rol === "ADMIN_FINANCIERO" || profile?.rol === "EDITOR";
 
-  const [obrasRes, edicionesRes, contratosRes] = await Promise.all([
-    supabase
-      .from("obras")
-      .select(
-        "id_obra, titulo, genero, idioma_original, sinopsis, fecha_registro",
-      )
-      .order("fecha_registro", { ascending: false })
-      .returns<ObraRow[]>(),
-    supabase
-      .from("ediciones")
-      .select(
-        "id_edicion, id_obra, isbn, formato, precio_venta_publico, stock_actual_almacen, estado_catalogo",
-      )
-      .order("isbn")
-      .returns<EdicionRow[]>(),
-    supabase
-      .from("contratos")
-      .select(
-        "id_contrato, id_obra, codigo_contrato, fecha_inicio_vigencia, fecha_caducidad, stock_minimo_contractual, porcentaje_reserva_devolucion, estado",
-      )
-      .order("fecha_inicio_vigencia", { ascending: false })
-      .returns<ContratoRow[]>(),
-  ]);
-
-  const [
-    titularesRes,
-    anticiposRes,
-    paisesRes,
-    participantesRes,
-    escalasRes,
-    derechosSubsidiariosRes,
-  ] = canManageSubsistema1
-    ? await Promise.all([
-        supabase
-          .from("titulares_derechos")
-          .select(
-            "id_titular, id_pais_residencia, id_agente, nombre_completo, rol_principal, identificacion_fiscal, email, porcentaje_comision_agente, datos_bancarios",
-          )
-          .order("nombre_completo")
-          .returns<TitularRow[]>(),
-        supabase
-          .from("anticipos_earnout")
-          .select(
-            "id_anticipo, id_contrato, id_titular, hito_pago, monto_pactado, saldo_pendiente_amortizar, estado",
-          )
-          .returns<AnticipoRow[]>(),
-        supabase
-          .from("paises_convenios_fiscales")
-          .select(
-            "id_pais, codigo_iso, nombre_pais, porcentaje_retencion_estandar",
-          )
-          .order("nombre_pais")
-          .returns<PaisOption[]>(),
-        supabase
-          .from("contrato_participantes")
-          .select(
-            "id_participacion, id_contrato, id_titular, rol_en_obra, porcentaje_reparto",
-          )
-          .returns<ContratoParticipanteRow[]>(),
-        supabase
-          .from("escalas_regalias")
-          .select(
-            "id_escala, id_contrato, formato_aplicable, canal_venta, rango_ejemplares, porcentaje_regalia",
-          )
-          .returns<EscalaRegaliaRow[]>(),
-        supabase
-          .from("derechos_subsidiarios")
-          .select(
-            "id_sub_licencia, id_contrato, tipo_derecho, tercero_licenciatario, territorio, idioma_destino, ingreso_bruto, porcentaje_reparto_autor, fecha_cobro",
-          )
-          .order("fecha_cobro", { ascending: false })
-          .returns<DerechoSubsidiarioRow[]>(),
-      ])
-    : [null, null, null, null, null, null];
-
-  const obras = obrasRes.data ?? [];
-  const ediciones = edicionesRes.data ?? [];
-  const contratos = contratosRes.data ?? [];
-  const titulares = titularesRes?.data ?? [];
-  const anticipos = anticiposRes?.data ?? [];
-  const paises = paisesRes?.data ?? [];
-  const contratoParticipantes = participantesRes?.data ?? [];
-  const escalasRegalias = escalasRes?.data ?? [];
-  const derechosSubsidiarios = derechosSubsidiariosRes?.data ?? [];
-  const agentes = titulares
-    .filter((t) => t.rol_principal === "Agente")
-    .map((t) => ({ id_titular: t.id_titular, nombre_completo: t.nombre_completo }));
+  const [obrasRes, edicionesRes, contratosRes, titularesRes] =
+    await Promise.all([
+      supabase.from("obras").select("id_obra", { count: "exact", head: true }),
+      supabase
+        .from("ediciones")
+        .select("id_edicion", { count: "exact", head: true }),
+      supabase
+        .from("contratos")
+        .select("id_contrato", { count: "exact", head: true }),
+      canManageSubsistema1
+        ? supabase
+            .from("titulares_derechos")
+            .select("id_titular", { count: "exact", head: true })
+        : Promise.resolve({ count: null }),
+    ]);
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <AppHeader
-        areaLabel="Panel Operativo Editorial · Subsistema 1"
-        nombreMostrar={profile.nombre_mostrar}
-        email={user.email ?? ""}
-        rol={profile.rol}
-      />
+    <div className="space-y-8">
+      <header className="space-y-1">
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Resumen general
+        </p>
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+          Hola, {profile?.nombre_mostrar ?? "equipo editorial"}
+        </h2>
+        <p className="text-sm text-slate-600">
+          Selecciona un subsistema desde la barra lateral o accede directamente
+          desde las tarjetas inferiores.
+        </p>
+      </header>
 
-      <main className="mx-auto w-full max-w-6xl space-y-8 px-6 py-8">
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-medium text-slate-500">
-              Obras en catálogo
-            </p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">
-              {obras.length}
-            </p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-medium text-slate-500">
-              Ediciones (ISBN)
-            </p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">
-              {ediciones.length}
-            </p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-medium text-slate-500">
-              Contratos editoriales
-            </p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">
-              {contratos.length}
-            </p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-medium text-slate-500">
-              Titulares de derechos
-            </p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">
-              {canManageSubsistema1 ? titulares.length : "Restringido (RLS)"}
-            </p>
-          </div>
-        </section>
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs font-medium text-slate-500">
+            Obras en catálogo
+          </p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">
+            {obrasRes.count ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs font-medium text-slate-500">Ediciones (ISBN)</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">
+            {edicionesRes.count ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs font-medium text-slate-500">
+            Contratos editoriales
+          </p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">
+            {contratosRes.count ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs font-medium text-slate-500">
+            Titulares de derechos
+          </p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">
+            {canManageSubsistema1
+              ? (titularesRes.count ?? 0)
+              : "Restringido (RLS)"}
+          </p>
+        </div>
+      </section>
 
-        <Subsistema1Workspace
-          canManageSubsistema1={canManageSubsistema1}
-          userRol={profile.rol}
-          obras={obras}
-          ediciones={ediciones}
-          contratos={contratos}
-          contratoParticipantes={contratoParticipantes}
-          escalasRegalias={escalasRegalias}
-          titulares={titulares}
-          anticipos={anticipos}
-          paises={paises}
-          agentes={agentes}
-          derechosSubsidiarios={derechosSubsidiarios}
-          errors={{
-            obras: obrasRes.error?.message ?? null,
-            ediciones: edicionesRes.error?.message ?? null,
-            contratos: contratosRes.error?.message ?? null,
-            titulares: titularesRes?.error?.message ?? null,
-            anticipos: anticiposRes?.error?.message ?? null,
-            derechosSubsidiarios:
-              derechosSubsidiariosRes?.error?.message ?? null,
-          }}
-        />
-      </main>
+      <section className="space-y-3">
+        <h3 className="text-sm font-semibold text-slate-800">
+          Subsistemas del proyecto
+        </h3>
+        <div className="grid gap-4 md:grid-cols-2">
+          {SUBSYSTEM_CARDS.map((card) => (
+            <Link
+              key={card.href}
+              href={card.href}
+              className="group rounded-xl border border-slate-200 bg-white p-5 transition hover:border-slate-400 hover:shadow-sm"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {card.code}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    card.active
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  {card.active ? "Disponible" : "Próximamente"}
+                </span>
+              </div>
+              <h4 className="mt-2 text-base font-semibold text-slate-900 group-hover:text-slate-700">
+                {card.title}
+              </h4>
+              <p className="mt-1 text-sm text-slate-600">{card.description}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -214,12 +152,10 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex flex-1 items-center justify-center p-6 text-sm text-slate-500">
-          Cargando panel operativo...
-        </main>
+        <p className="text-sm text-slate-500">Cargando resumen general...</p>
       }
     >
-      <DashboardContent />
+      <DashboardOverview />
     </Suspense>
   );
 }

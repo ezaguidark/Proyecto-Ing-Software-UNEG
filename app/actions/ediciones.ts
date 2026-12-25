@@ -148,6 +148,7 @@ export async function createEdicionAction(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/contratos");
   return {
     error: null,
     success: `Edición (${parsed.data.formato} · ${parsed.data.isbn}) registrada con éxito.`,
@@ -197,6 +198,7 @@ export async function updateEdicionAction(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/contratos");
   return {
     error: null,
     success: "Edición actualizada (PVP y estado en catálogo).",

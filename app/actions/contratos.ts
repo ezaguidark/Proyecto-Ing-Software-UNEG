@@ -394,6 +394,7 @@ export async function createContratoAction(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/contratos");
   revalidatePath("/portal");
 
   return {

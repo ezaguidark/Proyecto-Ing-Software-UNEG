@@ -133,6 +133,7 @@ export async function createDerechoSubsidiarioAction(
     (parsed.data.ingreso_bruto * parsed.data.porcentaje_reparto_autor) / 100;
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/contratos");
 
   return {
     status: "success",

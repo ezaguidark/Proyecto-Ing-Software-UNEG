@@ -65,6 +65,7 @@ export async function createObraAction(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/contratos");
 
   return {
     error: null,
@@ -118,6 +119,7 @@ export async function updateObraAction(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/contratos");
 
   return {
     error: null,
